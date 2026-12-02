@@ -8,11 +8,60 @@ on:
     branches: ["master"]
   workflow_dispatch:
 
-jobs:
-  deploy:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
-    runs-on: ubuntu-latest
+env:
+  AWS_REGION: us-east-1
+  TF_DIR: ./terraform_ec2
+  ANSIBLE_DIR: ./ansible-ec2 # Update to ./ansible_ec2 if you used an underscore here too
 
+jobs:
+  # 1. Create EC2 with Terraform & Setup Docker + Self-Hosted Runner with Ansible
+  provision:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code Checkout
+        uses: actions/checkout@v6
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Init & Apply
+        working-directory: ${{ env.TF_DIR }}
+        run: |
+          terraform init
+          terraform apply -auto-approve
+
+      - name: Wait for EC2 SSH to become ready
+        run: sleep 30
+
+      - name: Generate GitHub Self-Hosted Runner Token
+        id: runner_token
+        run: |
+          TOKEN=$(curl -s -X POST \
+            -H "Authorization: token ${{ secrets.GH_PAT }}" \
+            -H "Accept: application/vnd.github.v3+json" \
+            https://github.com{{ github.repository }}/actions/runners/registration-token | jq -r .token)
+          echo "::add-mask::$TOKEN"
+          echo "token=$TOKEN" >> $GITHUB_OUTPUT
+
+      - name: Run Ansible Playbook to Configure EC2 Runner
+        env:
+          GH_RUNNER_TOKEN: ${{ steps.runner_token.outputs.token }}
+          ANSIBLE_HOST_KEY_CHECKING: "False"
+        run: |
+          ansible-playbook -i ${{ env.ANSIBLE_DIR }}/tf_inventory.ini ${{ env.ANSIBLE_DIR }}/setup-server.yml
+
+  # 2. Run Your Docker Compose Deployment on the EC2 Self-Hosted Runner
+  deploy:
+    needs: provision
+    runs-on: self-hosted
     steps:
       - name: Code Checkout
         uses: actions/checkout@v6
@@ -30,3 +79,28 @@ jobs:
         run: |
           docker compose pull
           docker compose up -d
+
+  # 3. Destroy EC2 Instance After Deploy Finishes (Even if Deploy Fails)
+  destroy:
+    needs: [provision, deploy]
+    if: ${{ always() && needs.provision.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code Checkout
+        uses: actions/checkout@v6
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Destroy
+        working-directory: ${{ env.TF_DIR }}
+        run: |
+          terraform init
+          terraform destroy -auto-approve
