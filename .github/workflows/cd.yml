@@ -44,10 +44,16 @@ jobs:
       - name: Generate GitHub Self-Hosted Runner Token
         id: runner_token
         run: |
-          TOKEN=$(curl -s -X POST \
+          API_HOST="api.github.com"
+          RESPONSE=$(curl -s -X POST \
             -H "Authorization: token ${{ secrets.GH_PAT }}" \
             -H "Accept: application/vnd.github.v3+json" \
-            https://github.com{{ github.repository }}/actions/runners/registration-token | jq -r .token)
+            "https://${API_HOST}/repos/${{ github.repository }}/actions/runners/registration-token")
+          TOKEN=$(echo "$RESPONSE" | jq -r .token)
+          if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then
+            echo "Failed to get runner token. API response: $RESPONSE"
+            exit 1
+          fi
           echo "::add-mask::$TOKEN"
           echo "token=$TOKEN" >> $GITHUB_OUTPUT
 
