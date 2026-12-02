@@ -43,7 +43,9 @@
     - name: Download and extract GitHub Actions runner
       become_user: ubuntu
       unarchive:
-        src: "https://github.com{{ runner_version }}/actions-runner-linux-x64-{{ runner_version }}.tar.gz"
+        
+        src: "https://{{ gh_host }}/actions/runner/releases/download/v{{ runner_version }}/actions-runner-linux-x64-{{ runner_version }}.tar.gz"
+
         dest: /home/ubuntu/actions-runner
         remote_src: true
         creates: /home/ubuntu/actions-runner/config.sh
