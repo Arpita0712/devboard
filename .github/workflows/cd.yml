@@ -5,7 +5,7 @@ on:
     workflows: ["CI"] # Must match the exact `name:` at the top of ci.yml
     types:
       - completed
-    branches: [ "main" ]
+    branches: [ "master" ]
 
 jobs:
   deploy:
