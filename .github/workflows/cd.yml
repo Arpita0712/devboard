@@ -15,7 +15,7 @@ jobs:
 
     steps:
       - name: Code Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v6
         
       - name: Copy Example Env to main env
         run: cp .env.example .env
