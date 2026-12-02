@@ -1,13 +1,6 @@
-output "instance_details" {
-  value = { 
-    for name ,instance in aws_instance.web_server : name => {
-      public_ip  = instance.public_ip
-      private_ip = instance.private_ip
-      instance_id = instance.id
-      instance_type = instance.instance_type
-      volume_size = instance.root_block_device[0].volume_size
-    }
-  }
+output "instance_public_ip" {
+  description = "Public IP address of the EC2 server"
+  value       = aws_instance.web_server.public_ip
 }
 
 resource "local_file" "tf_inventory" {
