@@ -1,0 +1,70 @@
+---
+- name: Configure EC2 Server with Docker and GitHub Self-Hosted Runner
+  hosts: ec2
+  become: true
+  vars:
+    runner_version: "2.330.0" # Verify latest version on GitHub -> Settings -> Actions -> Runners
+    github_repo_url: "https://github.com"
+    github_runner_token: "{{ lookup('env', 'GH_RUNNER_TOKEN') }}"
+
+  tasks:
+    - name: Update apt cache and install Docker & dependencies
+      apt:
+        name:
+          - docker.io
+          - docker-compose-v2
+          - curl
+          - tar
+        state: present
+        update_cache: true
+
+    - name: Enable and start Docker service
+      systemd:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Add ubuntu user to docker group
+      user:
+        name: ubuntu
+        groups: docker
+        append: true
+
+    - name: Create actions-runner directory
+      file:
+        path: /home/ubuntu/actions-runner
+        state: directory
+        owner: ubuntu
+        group: ubuntu
+        mode: "0755"
+
+    - name: Download and extract GitHub Actions runner
+      become_user: ubuntu
+      unarchive:
+        src: "https://github.com{{ runner_version }}/actions-runner-linux-x64-{{ runner_version }}.tar.gz"
+        dest: /home/ubuntu/actions-runner
+        remote_src: true
+        creates: /home/ubuntu/actions-runner/config.sh
+
+    - name: Configure GitHub Actions runner
+      become_user: ubuntu
+      command: >
+        ./config.sh --unattended
+        --url {{ github_repo_url }}
+        --token {{ github_runner_token }}
+      args:
+        chdir: /home/ubuntu/actions-runner
+        creates: /home/ubuntu/actions-runner/.runner
+
+    - name: Install runner systemd service
+      command: ./svc.sh install ubuntu
+      args:
+        chdir: /home/ubuntu/actions-runner
+        creates: /etc/systemd/system/actions.runner.Arpita0712-devboard.{{ ansible_hostname }}.service
+
+    - name: Start runner systemd service
+      command: ./svc.sh start
+      args:
+        chdir: /home/ubuntu/actions-runner
+      register: svc_start
+      failed_when: false
