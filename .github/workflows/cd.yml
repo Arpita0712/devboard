@@ -11,7 +11,7 @@ on:
 env:
   AWS_REGION: us-east-1
   TF_DIR: terraform-ec2
-  ANSIBLE_DIR: ansible-ec2 # Update to ./ansible_ec2 if you used an underscore here too
+  ANSIBLE_DIR: ansible_ec2 # Update to ./ansible_ec2 if you used an underscore here too
 
 jobs:
   # 1. Create EC2 with Terraform & Setup Docker + Self-Hosted Runner with Ansible
