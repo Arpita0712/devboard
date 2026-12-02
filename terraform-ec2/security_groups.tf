@@ -1,6 +1,6 @@
 resource "aws_security_group" "master_sg" {
-  name        = "master_sg"
-  description = "Master security group"
+  name        = "devboard_ec2_master_sg"
+  description = "Master security group for devboard ephemeral runner"
   vpc_id      = data.aws_vpc.my_vpc.id
 
   ingress {
