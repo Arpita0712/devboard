@@ -2,30 +2,29 @@ name: CD
 
 on:
   workflow_run:
-    workflows: ["CI"] # Must match the exact `name:` at the top of ci.yml
+    workflows: ["CI"]
     types:
       - completed
-    branches: [ "master" ]
+    branches: ["master"]
   workflow_dispatch:
 
 jobs:
   deploy:
-    # Only deploy if CI succeeded (not failed or cancelled)
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
 
     steps:
       - name: Code Checkout
         uses: actions/checkout@v6
-        
+
       - name: Copy Example Env to main env
         run: cp .env.example .env
 
       - name: Docker Setup [Login]
         uses: docker/login-action@v4
         with:
-         username: ${{ vars.DOCKERHUB_USERNAME }}
-         password: ${{ secrets.DOCKERHUB_TOKEN }}
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Deploy the containers with Docker Compose
         run: |
