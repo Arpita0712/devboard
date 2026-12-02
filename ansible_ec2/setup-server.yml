@@ -4,7 +4,9 @@
   become: true
   vars:
     runner_version: "2.330.0"
-    github_repo_url: "https://github.com"
+    gh_host: "github.com"
+    gh_repo: "Arpita0712/devboard"
+    github_repo_url: "https://{{ gh_host }}/{{ gh_repo }}"
     github_runner_token: "{{ lookup('env', 'GH_RUNNER_TOKEN') }}"
 
   tasks:
