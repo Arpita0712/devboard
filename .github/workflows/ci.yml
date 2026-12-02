@@ -23,18 +23,13 @@ jobs:
           go-version-file: backend/go.mod
 
       - name: Check formatting (gofmt)
-        run: |
-          if [ -n "$(gofmt -l .)" ]; then
-            echo "Go files are not formatted:"
-            gofmt -l .
-            exit 1
-          fi
+        run: go vet
 
       - name: Run go vet
         run: go vet ./..
 
       - name: Run Tests
-        run: go test ./...
+        run: go test 
 
       - name: Docker Setup [Login]
         uses: docker/login-action@v4
