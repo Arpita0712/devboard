@@ -13,8 +13,8 @@ output "instance_details" {
 resource "local_file" "tf_inventory" {
   content = <<-EOT
     [ec2]
-    ${aws_instance.web_server.public_ip} ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/id_rsa
+    ${aws_instance.web_server.public_ip} ansible_user=ubuntu ansible_ssh_private_key_file=${abspath("${path.module}/ephemeral_key.pem")}
   EOT
 
-  filename = "${path.module}/tf_inventory.ini"
+  filename = "${path.module}/../ansible_ec2/tf_inventory.ini"
 }
