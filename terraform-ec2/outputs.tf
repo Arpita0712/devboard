@@ -1,6 +1,6 @@
 output "instance_details" {
   value = { 
-    for name ,instance in aws_instance.my_instance : name => {
+    for name ,instance in aws_instance.web_server : name => {
       public_ip  = instance.public_ip
       private_ip = instance.private_ip
       instance_id = instance.id
