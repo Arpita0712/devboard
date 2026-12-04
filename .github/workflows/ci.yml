@@ -75,5 +75,5 @@ jobs:
           context: ./${{ matrix.service }}
           push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
           tags: ${{ vars.DOCKERHUB_USERNAME }}/devboard-${{ matrix.service }}:latest
-          cache-from: type=registry,ref=${{ vars.DOCKERHUB_USERNAME }}/devboard-${{ matrix.service }}:buildcache
-          cache-to: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && format('type=registry,ref={0}/devboard-{1}:buildcache,mode=max', vars.DOCKERHUB_USERNAME, matrix.service) || '' }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
