@@ -7,52 +7,40 @@ on:
     branches: [master]
 
 jobs:
-  lint-backend:
-    name: Backend Lint (Go)
+  ci:
+    name: CI (${{ matrix.service }})
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: ./backend
+        working-directory: ./${{ matrix.service }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: backend
+            runtime: go
+            lint_cmd: go vet ./...
+            test_cmd: go test ./...
+
+          - service: frontend
+            runtime: node
+            install_cmd: npm install --legacy-peer-deps
+            lint_cmd: npm run lint
+            test_cmd: npm run test
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
 
       - name: Set up Go
+        if: matrix.runtime == 'go'
         uses: actions/setup-go@v5
         with:
           go-version-file: backend/go.mod
 
-      - name: Check formatting (gofmt)
-        run: go vet
-
-      - name: Run Tests
-        run: go test 
-
-      - name: Docker Setup [Login]
-        uses: docker/login-action@v4
-        with:
-          username: ${{ vars.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Docker Build and Push
-        uses: docker/build-push-action@v7
-        with:
-          context: ./backend
-          push: true
-          tags: ${{ vars.DOCKERHUB_USERNAME }}/devboard-backend:latest
-
-
-  lint-frontend:
-    name: Frontend Lint (React)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./frontend
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-
       - name: Set up Node.js
+        if: matrix.runtime == 'node'
         uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -60,24 +48,28 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install dependencies
-        run: npm install --legacy-peer-deps
+        if: matrix.install_cmd != ''
+        run: ${{ matrix.install_cmd }}
 
-      - name: Run ESLint
-        run: npm run lint
+      - name: Run Lint / Static Analysis
+        run: ${{ matrix.lint_cmd }}
 
       - name: Run Tests
-        run: npm run test
+        run: ${{ matrix.test_cmd }}
 
       - name: Docker Setup [Login]
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         uses: docker/login-action@v4
         with:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Docker Build and Push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         uses: docker/build-push-action@v7
         with:
-          context: ./frontend
+          context: ./${{ matrix.service }}
           push: true
-          tags: ${{ vars.DOCKERHUB_USERNAME }}/devboard-frontend:latest
-        
+          tags: ${{ vars.DOCKERHUB_USERNAME }}/devboard-${{ matrix.service }}:latest
+          cache-from: type=registry,ref=${{ vars.DOCKERHUB_USERNAME }}/devboard-${{ matrix.service }}:latest
+          cache-to: type=registry,ref=${{ vars.DOCKERHUB_USERNAME }}/devboard-${{ matrix.service }}:latest,mode=max
