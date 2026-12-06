@@ -7,6 +7,8 @@ on:
 jobs:
   code-quality:
     uses: ./.github/workflows/codequality.yml
+  secret-scanning:
+    uses: ./.github/workflows/secret-scanning.yml
   
     
     
