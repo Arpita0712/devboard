@@ -22,7 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - service: [backend,frontend]
+          - service: backend
+          - service: frontend
 
     steps:
       - name: Checkout code
