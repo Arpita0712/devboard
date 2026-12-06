@@ -20,6 +20,7 @@ jobs:
   Docker-scan:
     name: Docker Scanning
     uses: ./.github/workflows/docker-scans.yml
+    secrets: inherit
   ci:
     name: CI (${{ matrix.service }})
     needs: code-quality
