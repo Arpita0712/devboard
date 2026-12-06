@@ -12,6 +12,9 @@ jobs:
   Dependency-scan:
     name: Dependency Scanning
     uses: ./.github/workflows/dependency-scan.yml
+  Docker-scan:
+    name: Docker Scanning
+    uses: ./.github/workflows/docker-scan.yml
   
     
     
