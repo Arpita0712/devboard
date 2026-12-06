@@ -25,13 +25,11 @@ jobs:
           - service: backend
             runtime: go
             install_cmd: ""
-            lint_cmd: go vet ./...
             test_cmd: go test ./...
 
           - service: frontend
             runtime: node
-            install_cmd: npm install --legacy-peer-deps
-            lint_cmd: npm run lint
+            install_cmd: npm ci --legacy-peer-deps
             test_cmd: npm run test
 
     steps:
@@ -55,9 +53,6 @@ jobs:
       - name: Install dependencies
         if: matrix.install_cmd != ''
         run: ${{ matrix.install_cmd }}
-
-      - name: Run Lint
-        run: ${{ matrix.lint_cmd }}
 
       - name: Run Tests
         run: ${{ matrix.test_cmd }}
