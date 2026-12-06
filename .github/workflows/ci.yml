@@ -9,7 +9,7 @@ on:
 
 jobs:
   code-quality:
-      uses: ./.github/workflows/codeQuality.yml
+      uses: ./.github/workflows/codequality.yml
   ci:
     name: CI (${{ matrix.service }})
     needs: code-quality
