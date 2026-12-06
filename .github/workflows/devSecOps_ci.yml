@@ -15,6 +15,7 @@ jobs:
   Docker-scan:
     name: Docker Scanning
     uses: ./.github/workflows/docker-scans.yml
+    secrets: inherit
   
     
     
