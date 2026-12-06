@@ -10,6 +10,9 @@ on:
 jobs:
   code-quality:
       uses: ./.github/workflows/codequality.yml
+  secret-scan:
+    name: Secret Scanning
+    uses: ./.github/workflows/secret-scanning.yml
   ci:
     name: CI (${{ matrix.service }})
     needs: code-quality
