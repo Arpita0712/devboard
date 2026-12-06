@@ -9,7 +9,8 @@ on:
 
 jobs:
   code-quality:
-      uses: ./.github/workflows/codequality.yml
+    name: Code Quality  
+    uses: ./.github/workflows/codequality.yml
   secret-scan:
     name: Secret Scanning
     uses: ./.github/workflows/secret-scanning.yml
