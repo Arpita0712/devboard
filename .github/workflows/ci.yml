@@ -14,6 +14,9 @@ jobs:
   secret-scan:
     name: Secret Scanning
     uses: ./.github/workflows/secret-scanning.yml
+  Dependency-scan:
+    name: Dependency Scanning
+    uses: ./.github/workflows/dependency-scan.yml
   ci:
     name: CI (${{ matrix.service }})
     needs: code-quality
