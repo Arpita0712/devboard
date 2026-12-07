@@ -1,0 +1,47 @@
+---
+- name: Install and Start SonarQube Server on EC2
+  hosts: ec2
+  become: true
+
+  tasks:
+    - name: Set vm.max_map_count required by SonarQube Elasticsearch
+      sysctl:
+        name: vm.max_map_count
+        value: "524288"
+        state: present
+        reload: true
+
+    - name: Set fs.file-max required by SonarQube
+      sysctl:
+        name: fs.file-max
+        value: "131072"
+        state: present
+        reload: true
+
+    - name: Create persistent Docker volumes for SonarQube
+      command: docker volume create {{ item }}
+      loop:
+        - sonarqube_data
+        - sonarqube_extensions
+        - sonarqube_logs
+
+    - name: Start SonarQube container
+      command: >
+        docker run -d
+        --name sonarqube
+        --restart unless-stopped
+        -p 9000:9000
+        -v sonarqube_data:/opt/sonarqube/data
+        -v sonarqube_extensions:/opt/sonarqube/extensions
+        -v sonarqube_logs:/opt/sonarqube/logs
+        sonarqube:community
+      register: sonar_run
+      failed_when:
+        - sonar_run.rc != 0
+        - "'Conflict. The container name \"/sonarqube\" is already in use' not in sonar_run.stderr"
+
+    - name: Wait for SonarQube HTTP port 9000 to start listening
+      wait_for:
+        port: 9000
+        delay: 10
+        timeout: 180
