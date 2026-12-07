@@ -63,6 +63,7 @@ jobs:
           ANSIBLE_HOST_KEY_CHECKING: "False"
         run: |
           ansible-playbook -i ${{ env.ANSIBLE_DIR }}/tf_inventory.ini ${{ env.ANSIBLE_DIR }}/setup-server.yml
+          ansible-playbook -i ${{ env.ANSIBLE_DIR }}/tf_inventory.ini ${{ env.ANSIBLE_DIR }}/sonar_server.yml
 
   # 2. Run Your Docker Compose Deployment on the EC2 Self-Hosted Runner
   deploy:
