@@ -1,74 +1,122 @@
 ---
-- name: Configure EC2 Server with Docker and GitHub Self-Hosted Runner
+- name: Install, Configure & Wire SonarQube Server Automatically
   hosts: ec2
   become: true
   vars:
-    runner_version: "2.330.0"
-    gh_host: "github.com"
+    sonar_url: "http://{{ ansible_host }}:9000"
+    sonar_new_password: "DevBoardSonar@2026!"
+    sonar_project_key: "devboard"
     gh_repo: "Arpita0712/devboard"
-    github_repo_url: "https://{{ gh_host }}/{{ gh_repo }}"
-    github_runner_token: "{{ lookup('env', 'GH_RUNNER_TOKEN') }}"
+    gh_pat: "{{ lookup('env', 'GH_PAT') }}"
 
   tasks:
-    - name: Update apt cache and install Docker & dependencies
-      apt:
-        name:
-          - docker.io
-          - docker-compose-v2
-          - curl
-          - tar
+    - name: Set vm.max_map_count required by SonarQube
+      sysctl:
+        name: vm.max_map_count
+        value: "524288"
         state: present
-        update_cache: true
+        reload: true
 
-    - name: Enable and start Docker service
-      systemd:
-        name: docker
-        state: started
-        enabled: true
+    - name: Set fs.file-max required by SonarQube
+      sysctl:
+        name: fs.file-max
+        value: "131072"
+        state: present
+        reload: true
 
-    - name: Add ubuntu user to docker group
-      user:
-        name: ubuntu
-        groups: docker
-        append: true
+    - name: Create persistent Docker volumes for SonarQube
+      command: docker volume create {{ item }}
+      loop:
+        - sonarqube_data
+        - sonarqube_extensions
+        - sonarqube_logs
 
-    - name: Create actions-runner directory
-      file:
-        path: /home/ubuntu/actions-runner
-        state: directory
-        owner: ubuntu
-        group: ubuntu
-        mode: "0755"
-
-    - name: Download and extract GitHub Actions runner
-      become_user: ubuntu
-      unarchive:
-        
-        src: "https://{{ gh_host }}/actions/runner/releases/download/v{{ runner_version }}/actions-runner-linux-x64-{{ runner_version }}.tar.gz"
-
-        dest: /home/ubuntu/actions-runner
-        remote_src: true
-        creates: /home/ubuntu/actions-runner/config.sh
-
-    - name: Configure GitHub Actions runner
-      become_user: ubuntu
+    - name: Start SonarQube container
       command: >
-        ./config.sh --unattended
-        --url {{ github_repo_url }}
-        --token {{ github_runner_token }}
-      args:
-        chdir: /home/ubuntu/actions-runner
-        creates: /home/ubuntu/actions-runner/.runner
+        docker run -d
+        --name sonarqube
+        --restart unless-stopped
+        -p 9000:9000
+        -v sonarqube_data:/opt/sonarqube/data
+        -v sonarqube_extensions:/opt/sonarqube/extensions
+        -v sonarqube_logs:/opt/sonarqube/logs
+        sonarqube:community
+      register: sonar_run
+      failed_when:
+        - sonar_run.rc != 0
+        - "'Conflict. The container name \"/sonarqube\" is already in use' not in sonar_run.stderr"
 
-    - name: Install runner systemd service
-      command: ./svc.sh install ubuntu
-      args:
-        chdir: /home/ubuntu/actions-runner
-        creates: /etc/systemd/system/actions.runner.Arpita0712-devboard.{{ ansible_hostname }}.service
+    - name: Wait for SonarQube API to become ready (UP)
+      uri:
+        url: "http://localhost:9000/api/system/status"
+        return_content: true
+      register: sonar_status
+      until: sonar_status.status == 200 and '"status":"UP"' in sonar_status.content
+      retries: 30
+      delay: 10
 
-    - name: Start runner systemd service
-      command: ./svc.sh start
-      args:
-        chdir: /home/ubuntu/actions-runner
-      register: svc_start
-      failed_when: false
+    - name: Change default admin password on first boot
+      uri:
+        url: "http://localhost:9000/api/users/change_password"
+        method: POST
+        url_username: "admin"
+        url_password: "admin"
+        force_basic_auth: true
+        body_format: form-urlencoded
+        body:
+          login: "admin"
+          password: "{{ sonar_new_password }}"
+          previousPassword: "admin"
+        status_code: [204, 401]
+
+    - name: Create SonarQube project automatically
+      uri:
+        url: "http://localhost:9000/api/projects/create"
+        method: POST
+        url_username: "admin"
+        url_password: "{{ sonar_new_password }}"
+        force_basic_auth: true
+        body_format: form-urlencoded
+        body:
+          name: "{{ sonar_project_key }}"
+          project: "{{ sonar_project_key }}"
+          visibility: "public"
+        status_code: [200, 400]
+
+    - name: Revoke old automation token if re-running
+      uri:
+        url: "http://localhost:9000/api/user_tokens/revoke"
+        method: POST
+        url_username: "admin"
+        url_password: "{{ sonar_new_password }}"
+        force_basic_auth: true
+        body_format: form-urlencoded
+        body:
+          name: "github-actions-auto"
+        status_code: [204, 404]
+
+    - name: Generate fresh SonarQube token for GitHub Actions
+      uri:
+        url: "http://localhost:9000/api/user_tokens/generate"
+        method: POST
+        url_username: "admin"
+        url_password: "{{ sonar_new_password }}"
+        force_basic_auth: true
+        body_format: form-urlencoded
+        body:
+          name: "github-actions-auto"
+        status_code: [200]
+      register: token_response
+
+    - name: Update GitHub Actions Secrets (SONAR_HOST_URL & SONAR_TOKEN) via GitHub CLI
+      delegate_to: localhost
+      become: false
+      environment:
+        GH_TOKEN: "{{ gh_pat }}"
+      shell: |
+        gh secret set SONAR_HOST_URL --repo "{{ gh_repo }}" --body "{{ sonar_url }}"
+        gh secret set SONAR_TOKEN --repo "{{ gh_repo }}" --body "{{ token_response.json.token }}"
+
+    - name: Print live SonarQube Dashboard URL
+      debug:
+        msg: "SonarQube is ready & public at: {{ sonar_url }}/dashboard?id={{ sonar_project_key }}"
