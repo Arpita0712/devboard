@@ -48,6 +48,13 @@
         remote_src: true
         creates: /home/ubuntu/actions-runner/config.sh
 
+    - name: Stop and uninstall existing runner service if present
+      shell: |
+        ./svc.sh stop || true
+        ./svc.sh uninstall || true
+      args:
+        chdir: /home/ubuntu/actions-runner
+
     - name: Configure GitHub Actions runner
       become_user: ubuntu
       command: >
@@ -57,13 +64,11 @@
         --token {{ github_runner_token }}
       args:
         chdir: /home/ubuntu/actions-runner
-        creates: /home/ubuntu/actions-runner/.runner
 
     - name: Install runner systemd service
       command: ./svc.sh install ubuntu
       args:
         chdir: /home/ubuntu/actions-runner
-        creates: /etc/systemd/system/actions.runner.Arpita0712-devboard.{{ ansible_hostname }}.service
 
     - name: Start runner systemd service
       command: ./svc.sh start
