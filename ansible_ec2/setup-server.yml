@@ -51,7 +51,8 @@
     - name: Configure GitHub Actions runner
       become_user: ubuntu
       command: >
-        ./config.sh --unattended
+        ./config.sh --unattended --replace
+        --name devboard-ec2-runner
         --url {{ github_repo_url }}
         --token {{ github_runner_token }}
       args:
