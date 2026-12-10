@@ -68,7 +68,7 @@ jobs:
   # 2. Run Your Docker Compose Deployment on the EC2 Self-Hosted Runner
   deploy:
     needs: provision
-    runs-on: self-hosted
+    runs-on: [self-hosted, devboard-ec2-runner]
     steps:
       - name: Code Checkout
         uses: actions/checkout@v6
