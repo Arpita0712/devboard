@@ -68,5 +68,8 @@
       command: ./svc.sh start
       args:
         chdir: /home/ubuntu/actions-runner
-      register: svc_start
-      failed_when: false
+
+    - name: Verify runner service is active
+      command: ./svc.sh status
+      args:
+        chdir: /home/ubuntu/actions-runner
