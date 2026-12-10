@@ -33,11 +33,10 @@ resource "aws_instance" "web_server" {
   key_name      = aws_key_pair.my_key.key_name
   vpc_security_group_ids  = [ aws_security_group.master_sg.id ]
 
-  root_block_device 
-      {
-          volume_size = 30
-          volume_type = "gp3"
-        }
+  root_block_device {
+    volume_size = 30
+    volume_type = "gp3"
+  }
   
 
   tags = {
