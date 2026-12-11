@@ -87,6 +87,27 @@ jobs:
           docker compose pull
           docker compose up -d
 
+      - name: Start SonarQube Server on EC2
+        run: |
+          sudo sysctl -w vm.max_map_count=524288
+          sudo sysctl -w fs.file-max=131072
+          if [ ! "$(docker ps -aq -f name=^/sonarqube$)" ]; then
+            docker run -d \
+              --name sonarqube \
+              --restart unless-stopped \
+              --memory="1800m" \
+              -e SONAR_ES_BOOTSTRAP_CHECKS_DISABLE=true \
+              -p 9000:9000 \
+              -v sonarqube_data:/opt/sonarqube/data \
+              -v sonarqube_extensions:/opt/sonarqube/extensions \
+              -v sonarqube_logs:/opt/sonarqube/logs \
+              sonarqube:community
+          else
+            docker start sonarqube
+          fi
+          EC2_IP=$(curl -s http://amazonaws.com)
+          echo "SonarQube Dashboard: http://${EC2_IP}:9000"
+
   # 3. Destroy EC2 Instance After Deploy Finishes (Even if Deploy Fails)
   destroy:
     needs: [provision, deploy]
