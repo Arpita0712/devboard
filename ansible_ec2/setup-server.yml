@@ -70,10 +70,11 @@
       args:
         chdir: /home/ubuntu/actions-runner
 
-    - name: Start runner systemd service
-      command: ./svc.sh start
-      args:
-        chdir: /home/ubuntu/actions-runner
+      - name: Restart runner systemd service cleanly
+    shell: |
+      systemctl daemon-reload
+      systemctl restart actions.runner.Arpita0712-devboard.devboard-ec2-runner.service
+
 
     - name: Verify runner service is active
       command: ./svc.sh status
