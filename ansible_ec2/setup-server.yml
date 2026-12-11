@@ -3,7 +3,7 @@
   hosts: ec2
   become: true
   vars:
-    runner_version: "2.330.0"
+    runner_version: "2.338.2"
     gh_host: "github.com"
     gh_repo: "Arpita0712/devboard"
     github_repo_url: "https://{{ gh_host }}/{{ gh_repo }}"
@@ -32,7 +32,15 @@
         groups: docker
         append: true
 
-    - name: Create actions-runner directory
+    - name: Stop and clean old actions-runner directory
+      shell: |
+        if [ -f /home/ubuntu/actions-runner/svc.sh ]; then
+          cd /home/ubuntu/actions-runner && ./svc.sh stop || true
+          cd /home/ubuntu/actions-runner && ./svc.sh uninstall || true
+        fi
+        rm -rf /home/ubuntu/actions-runner
+
+    - name: Create fresh actions-runner directory
       file:
         path: /home/ubuntu/actions-runner
         state: directory
@@ -46,20 +54,11 @@
         src: "https://{{ gh_host }}/actions/runner/releases/download/v{{ runner_version }}/actions-runner-linux-x64-{{ runner_version }}.tar.gz"
         dest: /home/ubuntu/actions-runner
         remote_src: true
-        creates: /home/ubuntu/actions-runner/config.sh
-
-    - name: Stop and uninstall existing runner service if present
-      shell: |
-        ./svc.sh stop || true
-        ./svc.sh uninstall || true
-      args:
-        chdir: /home/ubuntu/actions-runner
 
     - name: Configure GitHub Actions runner
       become_user: ubuntu
       command: >
         ./config.sh --unattended --replace
-        --name devboard-ec2-runner
         --url {{ github_repo_url }}
         --token {{ github_runner_token }}
       args:
@@ -70,13 +69,7 @@
       args:
         chdir: /home/ubuntu/actions-runner
 
-      - name: Restart runner systemd service cleanly
-    shell: |
-      systemctl daemon-reload
-      systemctl restart actions.runner.Arpita0712-devboard.devboard-ec2-runner.service
-
-
-    - name: Verify runner service is active
-      command: ./svc.sh status
+    - name: Start runner systemd service
+      command: ./svc.sh start
       args:
         chdir: /home/ubuntu/actions-runner
