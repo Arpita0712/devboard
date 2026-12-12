@@ -10,14 +10,14 @@ on:
 jobs:
   code-quality:
     name: Code Quality  
-    uses: ./.github/workflows/codequality.yml
+    uses: ./.github/workflows/code-quality.yml
   secret-scan:
     name: Secret Scanning
     uses: ./.github/workflows/secret-scanning.yml
-  Dependency-scan:
+  dependency-scan:
     name: Dependency Scanning
     uses: ./.github/workflows/dependency-scan.yml
-  Docker-scan:
+  docker-scan:
     name: Docker Scanning
     uses: ./.github/workflows/docker-scans.yml
     secrets: inherit
@@ -41,7 +41,7 @@ jobs:
   docker-push:
     name: Docker Push
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    needs: [prep, code-quality, secret-scan, Dependency-scan, Docker-scan, sonar-scan, code-tests]
+    needs: [prep, code-quality, secret-scan, dependency-scan, docker-scan, sonar-scan, code-tests]
     uses: ./.github/workflows/docker-push.yml
     with:
       image_tag: ${{ needs.prep.outputs.tag }}
